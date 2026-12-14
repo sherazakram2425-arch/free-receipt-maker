@@ -1,0 +1,189 @@
+
+<!DOCTYPE html>
+<html lang="ur">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="description" content="Create free professional receipts online. Easy receipt and invoice maker.">
+<title>Free Receipt Maker</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#eef3f9;font-family:Arial,sans-serif;color:#183153}
+header{background:#123d75;color:white;text-align:center;padding:25px 10px}
+header h1{margin:0 0 10px}
+main{max-width:800px;margin:20px auto;padding:12px}
+.card{background:white;padding:20px;border-radius:14px;margin-bottom:18px;box-shadow:0 3px 12px #0001}
+h2{color:#15529a}
+label{display:block;margin-top:12px;font-weight:bold}
+input,textarea{width:100%;padding:12px;border:1px solid #ccd5e0;border-radius:7px;margin-top:6px;font-size:15px}
+button{padding:12px 16px;border:0;border-radius:7px;background:#1765bd;color:white;margin:5px;cursor:pointer;font-size:15px}
+.green{background:#07845b}
+.row{display:grid;grid-template-columns:2fr 1fr 1fr;gap:8px;margin:10px 0}
+table{width:100%;border-collapse:collapse;margin-top:15px}
+th,td{border:1px solid #ddd;padding:10px;text-align:center}
+th{background:#e8f1ff}
+.total{text-align:right;font-size:22px;font-weight:bold;margin-top:20px}
+.center{text-align:center}
+@media(max-width:500px){.row{grid-template-columns:1fr 1fr}.row input:first-child{grid-column:span 2}}
+@media print{
+header,.form,.actions{display:none!important}
+body{background:white}
+main{margin:0;padding:0}
+.card{box-shadow:none}
+}
+</style>
+</head>
+<body>
+<header>
+<h1>Free Receipt Maker</h1>
+<p>مفت آن لائن رسید بنائیں</p>
+</header>
+
+<main>
+<div class="card form">
+<h2>رسید کی معلومات</h2>
+
+<label>دکان کا نام</label>
+<input id="shop" placeholder="دکان کا نام">
+
+<label>موبائل نمبر</label>
+<input id="phone" placeholder="موبائل نمبر">
+
+<label>گاہک کا نام</label>
+<input id="customer" placeholder="گاہک کا نام">
+
+<label>تاریخ</label>
+<input type="date" id="date">
+
+<h2>سامان کی تفصیل</h2>
+<div id="items">
+<div class="row item">
+<input class="name" placeholder="سامان کا نام">
+<input class="qty" type="number" value="1" min="1" placeholder="تعداد">
+<input class="price" type="number" value="0" min="0" placeholder="قیمت">
+</div>
+</div>
+
+<button class="green" onclick="addItem()">+ مزید سامان شامل کریں</button>
+
+<label>اضافی تفصیل</label>
+<textarea id="note" placeholder="مزید تفصیل"></textarea>
+
+<button onclick="makeReceipt()">رسید بنائیں</button>
+<button onclick="resetForm()">نئی رسید</button>
+</div>
+
+<div class="card" id="receipt">
+<div class="center">
+<h2 id="rshop">آپ کی دکان</h2>
+<h3>رسید / RECEIPT</h3>
+</div>
+<hr>
+<p>رسید نمبر: <span id="rnumber">1001</span></p>
+<p>تاریخ: <span id="rdate">-</span></p>
+<p>گاہک: <span id="rcustomer">-</span></p>
+<p>فون: <span id="rphone">-</span></p>
+
+<table>
+<thead>
+<tr><th>سامان</th><th>تعداد</th><th>قیمت</th><th>کل</th></tr>
+</thead>
+<tbody id="result">
+<tr><td colspan="4">سامان شامل کریں</td></tr>
+</tbody>
+</table>
+
+<div class="total">کل رقم: Rs. <span id="total">0</span></div>
+<p id="rnote"></p>
+<hr>
+<div class="center">
+<p>آپ کا شکریہ!</p>
+<p>Thank You For Your Business</p>
+</div>
+</div>
+
+<div class="actions center">
+<button onclick="window.print()">پرنٹ / PDF محفوظ کریں</button>
+<button class="green" onclick="shareWhatsApp()">واٹس ایپ پر شیئر کریں</button>
+</div>
+</main>
+
+<script>
+document.getElementById("date").value =
+new Date().toISOString().slice(0,10);
+
+function addItem(){
+const div=document.createElement("div");
+div.className="row item";
+div.innerHTML=`
+<input class="name" placeholder="سامان کا نام">
+<input class="qty" type="number" min="1" value="1" placeholder="تعداد">
+<input class="price" type="number" min="0" value="0" placeholder="قیمت">
+`;
+document.getElementById("items").appendChild(div);
+}
+
+function makeReceipt(){
+let total=0;
+let rows="";
+
+document.querySelectorAll(".item").forEach(item=>{
+let name=item.querySelector(".name").value || "سامان";
+let qty=Math.max(0,Number(item.querySelector(".qty").value)||0);
+let price=Math.max(0,Number(item.querySelector(".price").value)||0);
+let sum=qty*price;
+total+=sum;
+rows+=`<tr>
+<td>${escapeHTML(name)}</td>
+<td>${qty}</td>
+<td>${price}</td>
+<td>${sum.toFixed(2)}</td>
+</tr>`;
+});
+
+document.getElementById("rshop").textContent=
+document.getElementById("shop").value || "آپ کی دکان";
+document.getElementById("rphone").textContent=
+document.getElementById("phone").value;
+document.getElementById("rcustomer").textContent=
+document.getElementById("customer").value;
+document.getElementById("rdate").textContent=
+document.getElementById("date").value;
+document.getElementById("rnumber").textContent=
+Date.now().toString().slice(-7);
+document.getElementById("result").innerHTML=rows;
+document.getElementById("total").textContent=total.toFixed(2);
+document.getElementById("rnote").textContent=
+document.getElementById("note").value;
+}
+
+function escapeHTML(s){
+return String(s).replace(/[&<>"']/g,c=>({
+"&":"&amp;","<":"&lt;",">":"&gt;",
+'"':"&quot;","'":"&#39;"
+}[c]));
+}
+
+function resetForm(){
+document.querySelectorAll(".form input").forEach(x=>x.value="");
+document.getElementById("date").value=
+new Date().toISOString().slice(0,10);
+document.getElementById("note").value="";
+document.getElementById("items").innerHTML=`
+<div class="row item">
+<input class="name" placeholder="سامان کا نام">
+<input class="qty" type="number" value="1" min="1">
+<input class="price" type="number" value="0" min="0">
+</div>`;
+}
+
+function shareWhatsApp(){
+const text="رسید: "+document.getElementById("rshop").textContent+
+"\nگاہک: "+document.getElementById("rcustomer").textContent+
+"\nکل رقم: Rs. "+document.getElementById("total").textContent;
+window.open("https://wa.me/?text="+encodeURIComponent(text),"_blank");
+}
+</script>
+</body>
+                             </html>
+                             
