@@ -1,1 +1,433 @@
-const SUPABASE_KEY = "PASTE_YOUR_PUBLISHABLE_KEY_HERE";
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Free Receipt Maker</title>
+<meta name="description" content="Create, save, print and share professional receipts online for free.">
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<style>
+*{box-sizing:border-box}
+body{margin:0;font-family:Arial,sans-serif;background:#f1f5f9;color:#172554}
+header{background:#123b70;color:white;padding:20px;text-align:center}
+header h1{margin:0 0 6px}
+main{max-width:900px;margin:20px auto;padding:15px}
+.card{background:white;padding:20px;border-radius:12px;margin-bottom:18px;box-shadow:0 2px 10px #0001}
+h2{margin-top:0;color:#123b70}
+input,textarea{width:100%;padding:12px;margin:6px 0 12px;border:1px solid #cbd5e1;border-radius:7px;font-size:15px}
+button{border:0;border-radius:7px;padding:11px 15px;margin:5px 3px;cursor:pointer;background:#1769aa;color:white;font-size:14px}
+button:hover{opacity:.88}
+.danger{background:#c62828}
+.green{background:#16834b}
+.gray{background:#64748b}
+.hidden{display:none!important}
+.row{display:grid;grid-template-columns:2fr  .7fr 1fr auto;gap:7px;align-items:center}
+.row input{min-width:0}
+.receipt{border:1px solid #cbd5e1;padding:20px;border-radius:8px;background:white;color:#111}
+.receipt h2{text-align:center;color:#123b70}
+.receipt table{width:100%;border-collapse:collapse;margin-top:15px}
+.receipt th,.receipt td{border:1px solid #cbd5e1;padding:9px;text-align:left}
+.receipt th{background:#eaf2fb}
+.total{text-align:right;font-size:20px;font-weight:bold;margin-top:15px}
+.small{font-size:13px;color:#64748b}
+.history-item{border-bottom:1px solid #ddd;padding:12px 0}
+@media(max-width:600px){.row{grid-template-columns:1fr 1fr}.row input:first-child{grid-column:span 2}}
+@media print{
+  body{background:white}
+  header,.no-print,#loginBox,#historyBox{display:none!important}
+  main{margin:0;padding:0;max-width:none}
+  .card{box-shadow:none;border:0;padding:0;margin:0}
+  #receiptPreview{display:block!important;border:0}
+}
+</style>
+</head>
+<body>
+
+<header>
+<h1>Free Receipt Maker</h1>
+<p>Create, save, print and share receipts</p>
+</header>
+
+<main>
+
+<section class="card" id="loginBox">
+<h2>Login / Create Account</h2>
+<p class="small">Create your account or login to save and view your receipts.</p>
+<input id="email" type="email" placeholder="Email address">
+<input id="password" type="password" placeholder="Password">
+<button onclick="signUp()">Create Account</button>
+<button onclick="login()">Login</button>
+<p id="authMessage"></p>
+</section>
+
+<section class="card hidden" id="appBox">
+<div class="no-print">
+<p id="userInfo"></p>
+<button class="gray" onclick="logout()">Logout</button>
+</div>
+
+<div class="card no-print">
+<h2>Business Information</h2>
+<input id="businessName" placeholder="Business / Shop Name">
+<input id="businessPhone" placeholder="Contact Number">
+<textarea id="businessAddress" placeholder="Business Address"></textarea>
+</div>
+
+<div class="card no-print">
+<h2>Customer Information</h2>
+<input id="customerName" placeholder="Customer Name">
+<input id="customerPhone" placeholder="Customer Phone Number">
+<textarea id="customerAddress" placeholder="Customer Address"></textarea>
+<label>Receipt Date</label>
+<input id="receiptDate" type="date">
+</div>
+
+<div class="card no-print">
+<h2>Receipt Items</h2>
+<div id="items"></div>
+<button onclick="addItem()">+ Add Item</button>
+</div>
+
+<div class="card no-print">
+<h2>Payment Details</h2>
+<input id="discount" type="number" min="0" value="0" placeholder="Discount">
+<textarea id="notes" placeholder="Notes / Payment Details"></textarea>
+</div>
+
+<div class="card">
+<div id="receiptPreview" class="receipt">
+<h2 id="pBusiness">Your Business Name</h2>
+<p id="pBusinessContact"></p>
+<p id="pBusinessAddress"></p>
+<hr>
+<p><b>Receipt No:</b> <span id="pNumber">Not saved yet</span></p>
+<p><b>Date:</b> <span id="pDate"></span></p>
+<p><b>Customer:</b> <span id="pCustomer"></span></p>
+<p><b>Phone:</b> <span id="pCustomerPhone"></span></p>
+<p><b>Address:</b> <span id="pCustomerAddress"></span></p>
+<table>
+<thead><tr><th>Item</th><th>Qty</th><th>Price</th><th>Total</th></tr></thead>
+<tbody id="pItems"></tbody>
+</table>
+<div class="total">
+<p>Subtotal: <span id="pSubtotal">0.00</span></p>
+<p>Discount: <span id="pDiscount">0.00</span></p>
+<p>Grand Total: <span id="pTotal">0.00</span></p>
+</div>
+<p><b>Notes:</b> <span id="pNotes"></span></p>
+<hr>
+<p style="text-align:center">Thank you for your business!</p>
+</div>
+</div>
+
+<div class="card no-print">
+<h2>Receipt Actions</h2>
+<button onclick="updatePreview()">Generate Receipt</button>
+<button class="green" onclick="saveReceipt()">Save Receipt Online</button>
+<button onclick="window.print()">Print / Save as PDF</button>
+<button onclick="shareWhatsApp()">Share on WhatsApp</button>
+<button class="gray" onclick="newReceipt()">New Receipt</button>
+<p id="saveMessage"></p>
+</div>
+
+<div class="card no-print" id="historyBox">
+<h2>My Saved Receipts</h2>
+<button onclick="loadHistory()">Refresh History</button>
+<div id="history"></div>
+</div>
+</section>
+</main>
+
+<script>
+const SUPABASE_URL = "https://vwabgtbjwhiryghcrfzf.supabase.co";
+const SUPABASE_KEY = "sb_publishable_84P5OsPsu2nLSVhfLcEppQ_WSsPb0pX";
+
+const db = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+let currentUser = null;
+let editingId = null;
+let currentReceiptNumber = "";
+
+const $ = id => document.getElementById(id);
+
+function message(id,text){
+  $(id).textContent = text;
+}
+
+async function signUp(){
+  const email = $("email").value.trim();
+  const password = $("password").value;
+  if(!email || password.length < 6){
+    message("authMessage","Enter an email and a password of at least 6 characters.");
+    return;
+  }
+  const {data,error} = await db.auth.signUp({email,password});
+  if(error){message("authMessage",error.message);return;}
+  message("authMessage","Account created. If email confirmation is enabled, confirm your email before logging in.");
+}
+
+async function login(){
+  const email = $("email").value.trim();
+  const password = $("password").value;
+  const {data,error} = await db.auth.signInWithPassword({email,password});
+  if(error){message("authMessage",error.message);return;}
+  currentUser = data.user;
+  showApp();
+}
+
+async function logout(){
+  await db.auth.signOut();
+  currentUser = null;
+  $("appBox").classList.add("hidden");
+  $("loginBox").classList.remove("hidden");
+}
+
+function showApp(){
+  if(!currentUser)return;
+  $("loginBox").classList.add("hidden");
+  $("appBox").classList.remove("hidden");
+  $("userInfo").textContent = "Logged in: " + currentUser.email;
+  if(!$("receiptDate").value)$("receiptDate").value = new Date().toISOString().slice(0,10);
+  if(!$("items").children.length)addItem();
+  updatePreview();
+  loadHistory();
+}
+
+function addItem(name="",qty=1,price=0){
+  const div = document.createElement("div");
+  div.className = "row item-row";
+  const nameInput = document.createElement("input");
+  nameInput.placeholder = "Item name";
+  nameInput.value = name;
+  nameInput.className = "item-name";
+  const qtyInput = document.createElement("input");
+  qtyInput.type = "number";
+  qtyInput.min = "0";
+  qtyInput.value = qty;
+  qtyInput.className = "item-qty";
+  qtyInput.placeholder = "Qty";
+  const priceInput = document.createElement("input");
+  priceInput.type = "number";
+  priceInput.min = "0";
+  priceInput.step = "0.01";
+  priceInput.value = price;
+  priceInput.className = "item-price";
+  priceInput.placeholder = "Price";
+  const remove = document.createElement("button");
+  remove.type = "button";
+  remove.className = "danger";
+  remove.textContent = "X";
+  remove.onclick = () => {div.remove();updatePreview();};
+  [nameInput,qtyInput,priceInput].forEach(input=>{
+    input.addEventListener("input",updatePreview);
+  });
+  div.append(nameInput,qtyInput,priceInput,remove);
+  $("items").appendChild(div);
+  updatePreview();
+}
+
+function getItems(){
+  return [...document.querySelectorAll(".item-row")].map(row=>({
+    name:row.querySelector(".item-name").value,
+    qty:Number(row.querySelector(".item-qty").value)||0,
+    price:Number(row.querySelector(".item-price").value)||0
+  })).filter(item=>item.name);
+}
+
+function updatePreview(){
+  const items = getItems();
+  const subtotal = items.reduce((sum,item)=>sum+item.qty*item.price,0);
+  const discount = Math.max(0,Number($("discount").value)||0);
+  const total = Math.max(0,subtotal-discount);
+
+  $("pBusiness").textContent = $("businessName").value || "Your Business Name";
+  $("pBusinessContact").textContent = "Contact: " + $("businessPhone").value;
+  $("pBusinessAddress").textContent = $("businessAddress").value;
+  $("pCustomer").textContent = $("customerName").value;
+  $("pCustomerPhone").textContent = $("customerPhone").value;
+  $("pCustomerAddress").textContent = $("customerAddress").value;
+  $("pDate").textContent = $("receiptDate").value;
+  $("pNumber").textContent = currentReceiptNumber || "Not saved yet";
+  $("pNotes").textContent = $("notes").value;
+
+  $("pItems").innerHTML = "";
+  items.forEach(item=>{
+    const tr = document.createElement("tr");
+    [item.name,item.qty,item.price.toFixed(2),(item.qty*item.price).toFixed(2)].forEach(value=>{
+      const td = document.createElement("td");
+      td.textContent = value;
+      tr.appendChild(td);
+    });
+    $("pItems").appendChild(tr);
+  });
+
+  $("pSubtotal").textContent = subtotal.toFixed(2);
+  $("pDiscount").textContent = discount.toFixed(2);
+  $("pTotal").textContent = total.toFixed(2);
+  return {items,subtotal,discount,total};
+}
+
+async function saveReceipt(){
+  if(!currentUser){message("saveMessage","Please login first.");return;}
+  const totals = updatePreview();
+  const payload = {
+    user_id:currentUser.id,
+    receipt_number:currentReceiptNumber || ("REC-" + Date.now()),
+    business_name:$("businessName").value,
+    business_phone:$("businessPhone").value,
+    business_address:$("businessAddress").value,
+    customer_name:$("customerName").value,
+    customer_phone:$("customerPhone").value,
+    customer_address:$("customerAddress").value,
+    receipt_date:$("receiptDate").value || null,
+    items:totals.items,
+    subtotal:totals.subtotal,
+    discount:totals.discount,
+    total:totals.total,
+    notes:$("notes").value,
+    updated_at:new Date().toISOString()
+  };
+
+  let result;
+  if(editingId){
+    result = await db.from("receipts").update(payload).eq("id",editingId).select().single();
+  }else{
+    result = await db.from("receipts").insert(payload).select().single();
+  }
+
+  if(result.error){
+    message("saveMessage","Save error: " + result.error.message);
+    return;
+  }
+
+  editingId = result.data.id;
+  currentReceiptNumber = result.data.receipt_number;
+  $("pNumber").textContent = currentReceiptNumber;
+  message("saveMessage","Receipt saved successfully!");
+  loadHistory();
+}
+
+async function loadHistory(){
+  if(!currentUser)return;
+  const {data,error} = await db.from("receipts")
+    .select("*").eq("user_id",currentUser.id)
+    .order("created_at",{ascending:false});
+
+  if(error){$("history").textContent = "Error: " + error.message;return;}
+  $("history").innerHTML = "";
+
+  if(!data.length){
+    $("history").textContent = "No saved receipts yet.";
+    return;
+  }
+
+  data.forEach(receipt=>{
+    const div = document.createElement("div");
+    div.className = "history-item";
+    const info = document.createElement("p");
+    info.textContent = (receipt.receipt_number || "Receipt") + " | " +
+      (receipt.customer_name || "Customer") + " | Total: " +
+      Number(receipt.total || 0).toFixed(2);
+
+    const open = document.createElement("button");
+    open.textContent = "Open / Edit";
+    open.onclick = ()=>openReceipt(receipt.id);
+
+    const del = document.createElement("button");
+    del.textContent = "Delete";
+    del.className = "danger";
+    del.onclick = ()=>deleteReceipt(receipt.id);
+
+    div.append(info,open,del);
+    $("history").appendChild(div);
+  });
+}
+
+async function openReceipt(id){
+  const {data,error} = await db.from("receipts")
+    .select("*").eq("id",id).single();
+  if(error){message("saveMessage",error.message);return;}
+
+  editingId = data.id;
+  currentReceiptNumber = data.receipt_number || "";
+  $("businessName").value = data.business_name || "";
+  $("businessPhone").value = data.business_phone || "";
+  $("businessAddress").value = data.business_address || "";
+  $("customerName").value = data.customer_name || "";
+  $("customerPhone").value = data.customer_phone || "";
+  $("customerAddress").value = data.customer_address || "";
+  $("receiptDate").value = data.receipt_date || "";
+  $("discount").value = data.discount || 0;
+  $("notes").value = data.notes || "";
+  $("items").innerHTML = "";
+
+  (data.items || []).forEach(item=>addItem(item.name,item.qty,item.price));
+  if(!(data.items || []).length)addItem();
+
+  updatePreview();
+  message("saveMessage","Receipt opened. Edit it and press Save Receipt Online.");
+  window.scrollTo({top:0,behavior:"smooth"});
+}
+
+async function deleteReceipt(id){
+  if(!confirm("Are you sure you want to delete this receipt?"))return;
+  const {error} = await db.from("receipts").delete()
+    .eq("id",id).eq("user_id",currentUser.id);
+  if(error){message("saveMessage",error.message);return;}
+  if(editingId === id)newReceipt();
+  message("saveMessage","Receipt deleted.");
+  loadHistory();
+}
+
+function newReceipt(){
+  editingId = null;
+  currentReceiptNumber = "";
+  ["businessName","businessPhone","businessAddress","customerName",
+   "customerPhone","customerAddress","discount","notes"].forEach(id=>$(id).value="");
+  $("discount").value = 0;
+  $("receiptDate").value = new Date().toISOString().slice(0,10);
+  $("items").innerHTML = "";
+  addItem();
+  updatePreview();
+  message("saveMessage","New receipt ready.");
+}
+
+function shareWhatsApp(){
+  updatePreview();
+  const totals = updatePreview();
+  const text = [
+    $("businessName").value,
+    "Receipt: " + (currentReceiptNumber || "New Receipt"),
+    "Customer: " + $("customerName").value,
+    "Date: " + $("receiptDate").value,
+    ...totals.items.map(i=>i.name+" x "+i.qty+" = "+(i.qty*i.price).toFixed(2)),
+    "Total: "+totals.total.toFixed(2),
+    "Thank you!"
+  ].join("\n");
+  window.open("https://wa.me/?text="+encodeURIComponent(text),"_blank");
+}
+
+document.querySelectorAll("input,textarea").forEach(el=>{
+  el.addEventListener("input",()=>{
+    if($("appBox").classList.contains("hidden"))return;
+    updatePreview();
+  });
+});
+
+db.auth.getSession().then(({data})=>{
+  currentUser = data.session ? data.session.user : null;
+  if(currentUser)showApp();
+});
+
+db.auth.onAuthStateChange((_event,session)=>{
+  currentUser = session ? session.user : null;
+  if(currentUser)showApp();
+  else{
+    $("appBox").classList.add("hidden");
+    $("loginBox").classList.remove("hidden");
+  }
+});
+</script>
+</body>
+  </html>
+  
